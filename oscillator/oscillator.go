@@ -25,7 +25,7 @@ type Oscillator struct {
 	skew      float64
 	shape     Shape
 
-	position   float64
+	phaseAcc   float64
 	sampleRate float64
 	player     *oto.Player
 	context    *oto.Context
@@ -130,7 +130,6 @@ func (O *Oscillator) SetSkew(skew float64) {
 }
 
 func (O *Oscillator) Read(buf []byte) (int, error) {
-
 	var signal float64
 	var sample int16
 
@@ -138,62 +137,43 @@ func (O *Oscillator) Read(buf []byte) (int, error) {
 	rightAmplitude := O.amplitude * (0.5) * (O.pan + 1) * 32767
 
 	bufLen := len(buf) / (2 * 2)
+	inc := O.frequency / O.sampleRate
+	phase := wrap01(O.phaseAcc)
+	sineOffset := 2 * math.Pi * O.phase * inc
+	waveOffset := O.phase * inc
 
-	switch O.shape {
-	case SineShape:
-		for i := 0; i < bufLen; i++ {
-			signal = math.Sin(O.frequency * (O.position + float64(i) + 2*math.Pi*O.phase) / O.sampleRate * 2 * math.Pi)
-
-			sample = int16(signal * leftAmplitude)
-			buf[4*i] = byte(sample)
-			buf[4*i+1] = byte(sample >> 8)
-			sample = int16(signal * rightAmplitude)
-			buf[4*i+2] = byte(sample)
-			buf[4*i+3] = byte(sample >> 8)
-		}
-	case TriangularShape:
-		for i := 0; i < bufLen; i++ {
-			t := math.Mod(O.frequency*(O.position+float64(i)+O.phase)/O.sampleRate, 1.0)
-			signal = triangleWave(t, O.skew)
-
-			sample = int16(signal * leftAmplitude)
-			buf[4*i] = byte(sample)
-			buf[4*i+1] = byte(sample >> 8)
-			sample = int16(signal * rightAmplitude)
-			buf[4*i+2] = byte(sample)
-			buf[4*i+3] = byte(sample >> 8)
-		}
-	case RectangularShape:
-		for i := 0; i < bufLen; i++ {
-			signal = math.Mod(O.frequency*(O.position+float64(i)+O.phase)/O.sampleRate, 1.0)
-			if signal < O.duty {
+	for i := 0; i < bufLen; i++ {
+		switch O.shape {
+		case SineShape:
+			signal = math.Sin(2 * math.Pi * wrap01(phase+sineOffset))
+		case TriangularShape:
+			signal = triangleWave(wrap01(phase+waveOffset), O.skew)
+		case RectangularShape:
+			if wrap01(phase+waveOffset) < O.duty {
 				signal = 1
 			} else {
 				signal = -1
 			}
-
-			sample = int16(signal * leftAmplitude)
-			buf[4*i] = byte(sample)
-			buf[4*i+1] = byte(sample >> 8)
-			sample = int16(signal * rightAmplitude)
-			buf[4*i+2] = byte(sample)
-			buf[4*i+3] = byte(sample >> 8)
-		}
-	case NoiseShape:
-		for i := 0; i < bufLen; i++ {
+		case NoiseShape:
 			signal = rand.Float64()*2 - 1
-
-			sample = int16(signal * leftAmplitude)
-			buf[4*i] = byte(sample)
-			buf[4*i+1] = byte(sample >> 8)
-			sample = int16(signal * rightAmplitude)
-			buf[4*i+2] = byte(sample)
-			buf[4*i+3] = byte(sample >> 8)
 		}
+
+		sample = int16(signal * leftAmplitude)
+		buf[4*i] = byte(sample)
+		buf[4*i+1] = byte(sample >> 8)
+		sample = int16(signal * rightAmplitude)
+		buf[4*i+2] = byte(sample)
+		buf[4*i+3] = byte(sample >> 8)
+
+		phase = wrap01(phase + inc)
 	}
 
-	O.position += float64((bufLen))
+	O.phaseAcc = phase
 	return len(buf), nil
+}
+
+func wrap01(x float64) float64 {
+	return x - math.Floor(x)
 }
 
 func triangleWave(t, skew float64) float64 {

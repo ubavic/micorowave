@@ -19,6 +19,96 @@ func TestTriangleWaveFiniteAtSkewEdges(t *testing.T) {
 	}
 }
 
+func TestWrap01(t *testing.T) {
+	tests := []struct {
+		in, want float64
+	}{
+		{0, 0},
+		{0.25, 0.25},
+		{1, 0},
+		{1.75, 0.75},
+		{800, 0},
+		{-0.25, 0.75},
+	}
+	for _, tt := range tests {
+		got := wrap01(tt.in)
+		if math.Abs(got-tt.want) > 1e-12 {
+			t.Errorf("wrap01(%v) = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestPhaseAccumulatorStaysWrapped(t *testing.T) {
+	o := &Oscillator{
+		amplitude:  1,
+		frequency:  800,
+		sampleRate: 48000,
+		shape:      SineShape,
+	}
+	buf := make([]byte, 4*4800)
+	for i := 0; i < 200; i++ {
+		if _, err := o.Read(buf); err != nil {
+			t.Fatal(err)
+		}
+		if o.phaseAcc < 0 || o.phaseAcc >= 1 {
+			t.Fatalf("after %d reads, phaseAcc = %v, want in [0, 1)", i+1, o.phaseAcc)
+		}
+	}
+}
+
+func TestSinePeriod(t *testing.T) {
+	o := &Oscillator{
+		amplitude:  1,
+		frequency:  800,
+		sampleRate: 48000,
+		shape:      SineShape,
+	}
+	const period = 60 // 48000 / 800
+	buf := make([]byte, 4*period)
+	if _, err := o.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+
+	s0 := int16(buf[0]) | int16(buf[1])<<8
+	sQuarter := int16(buf[4*15]) | int16(buf[4*15+1])<<8
+	sHalf := int16(buf[4*30]) | int16(buf[4*30+1])<<8
+
+	if s0 != 0 {
+		t.Errorf("sample 0 = %d, want 0", s0)
+	}
+	if sQuarter < 16000 {
+		t.Errorf("sample 15 (quarter) = %d, want near +full scale", sQuarter)
+	}
+	if sHalf > 100 || sHalf < -100 {
+		t.Errorf("sample 30 (half) = %d, want near 0", sHalf)
+	}
+	if math.Abs(o.phaseAcc) > 1e-12 {
+		t.Errorf("phaseAcc after one period = %v, want 0", o.phaseAcc)
+	}
+}
+
+func TestFrequencyChangeDoesNotResetPhase(t *testing.T) {
+	o := &Oscillator{
+		amplitude:  1,
+		frequency:  800,
+		sampleRate: 48000,
+		shape:      SineShape,
+	}
+	buf := make([]byte, 4*15)
+	if _, err := o.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+	phaseBefore := o.phaseAcc
+	o.SetFrequency(1600)
+	if _, err := o.Read(buf[:4]); err != nil {
+		t.Fatal(err)
+	}
+	want := wrap01(phaseBefore + 1600.0/48000.0)
+	if math.Abs(o.phaseAcc-want) > 1e-12 {
+		t.Fatalf("phaseAcc = %v, want %v (continued from %v)", o.phaseAcc, want, phaseBefore)
+	}
+}
+
 func TestTriangleWaveShape(t *testing.T) {
 	tests := []struct {
 		t, skew, want float64
