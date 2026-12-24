@@ -83,10 +83,10 @@ func oscillatorUI(osc *oscillator.Oscillator) *widgets.Stack {
 	ampGroup := container.New(layout.NewVBoxLayout(), ampTopRow, ampSlider)
 
 	phase := binding.NewFloat()
-	phase.Set(osc.Phase())
+	phase.Set(osc.Phase() * 360)
 	phase.AddListener(binding.NewDataListener(func() {
 		v, _ := phase.Get()
-		osc.SetPhase(v)
+		osc.SetPhase(v / 360)
 	}))
 	phaseLbl := widget.NewLabel("PHASE")
 	shortPhase := binding.FloatToStringWithFormat(phase, "%0.0f°")

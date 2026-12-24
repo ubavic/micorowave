@@ -110,11 +110,11 @@ func (O *Oscillator) SetPan(pan float64) {
 }
 
 func (O *Oscillator) Phase() float64 {
-	return math.Mod(O.phase, 360) / 360
+	return wrap01(O.phase)
 }
 
 func (O *Oscillator) SetPhase(phase float64) {
-	O.phase = phase * 360
+	O.phase = wrap01(phase)
 }
 
 func (O *Oscillator) Skew() float64 {
@@ -139,17 +139,17 @@ func (O *Oscillator) Read(buf []byte) (int, error) {
 	bufLen := len(buf) / (2 * 2)
 	inc := O.frequency / O.sampleRate
 	phase := wrap01(O.phaseAcc)
-	sineOffset := 2 * math.Pi * O.phase * inc
-	waveOffset := O.phase * inc
+	offset := wrap01(O.phase)
 
 	for i := 0; i < bufLen; i++ {
+		t := wrap01(phase + offset)
 		switch O.shape {
 		case SineShape:
-			signal = math.Sin(2 * math.Pi * wrap01(phase+sineOffset))
+			signal = math.Sin(2 * math.Pi * t)
 		case TriangularShape:
-			signal = triangleWave(wrap01(phase+waveOffset), O.skew)
+			signal = triangleWave(t, O.skew)
 		case RectangularShape:
-			if wrap01(phase+waveOffset) < O.duty {
+			if t < O.duty {
 				signal = 1
 			} else {
 				signal = -1

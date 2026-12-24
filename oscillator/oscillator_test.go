@@ -109,6 +109,64 @@ func TestFrequencyChangeDoesNotResetPhase(t *testing.T) {
 	}
 }
 
+func TestSetPhaseRoundTrip(t *testing.T) {
+	o := &Oscillator{}
+	tests := []struct {
+		in, want float64
+	}{
+		{0, 0},
+		{0.25, 0.25},
+		{1, 0},
+		{1.25, 0.25},
+		{-0.25, 0.75},
+		{90, 0},
+	}
+	for _, tt := range tests {
+		o.SetPhase(tt.in)
+		if got := o.Phase(); math.Abs(got-tt.want) > 1e-12 {
+			t.Errorf("SetPhase(%v); Phase() = %v, want %v", tt.in, got, tt.want)
+		}
+	}
+}
+
+func TestPhaseOffsetQuarterTurn(t *testing.T) {
+	o := &Oscillator{
+		amplitude:  1,
+		frequency:  800,
+		sampleRate: 48000,
+		skew:       0.5,
+		duty:       0.5,
+	}
+	o.SetPhase(0.25)
+	buf := make([]byte, 4)
+
+	o.shape = SineShape
+	if _, err := o.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+	if s := int16(buf[0]) | int16(buf[1])<<8; s < 16000 {
+		t.Errorf("sine at 90° = %d, want near +full scale", s)
+	}
+
+	o.phaseAcc = 0
+	o.shape = TriangularShape
+	if _, err := o.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+	if s := int16(buf[0]) | int16(buf[1])<<8; s > 100 || s < -100 {
+		t.Errorf("triangle at 90° = %d, want near 0", s)
+	}
+
+	o.phaseAcc = 0
+	o.shape = RectangularShape
+	if _, err := o.Read(buf); err != nil {
+		t.Fatal(err)
+	}
+	if s := int16(buf[0]) | int16(buf[1])<<8; s < 16000 {
+		t.Errorf("rectangle at 90° = %d, want +full scale", s)
+	}
+}
+
 func TestTriangleWaveShape(t *testing.T) {
 	tests := []struct {
 		t, skew, want float64
