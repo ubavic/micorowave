@@ -33,8 +33,10 @@ type Oscillator struct {
 
 func NewOscillator(context *oto.Context, sampleRate int) *Oscillator {
 	o := &Oscillator{
+		duty:       0.5,
 		frequency:  800,
 		sampleRate: float64(sampleRate),
+		skew:       0.5,
 	}
 
 	player := context.NewPlayer(o)
@@ -151,12 +153,8 @@ func (O *Oscillator) Read(buf []byte) (int, error) {
 		}
 	case TriangularShape:
 		for i := 0; i < bufLen; i++ {
-			signal = math.Mod(O.frequency*(O.position+float64(i)+O.phase)/O.sampleRate, 1.0)
-			if signal <= O.skew {
-				signal = 2 / O.skew * (signal - O.skew/2)
-			} else {
-				signal = 2 / (1 - O.skew) * ((O.skew+1)/2 - signal)
-			}
+			t := math.Mod(O.frequency*(O.position+float64(i)+O.phase)/O.sampleRate, 1.0)
+			signal = triangleWave(t, O.skew)
 
 			sample = int16(signal * leftAmplitude)
 			buf[4*i] = byte(sample)
@@ -196,4 +194,17 @@ func (O *Oscillator) Read(buf []byte) (int, error) {
 
 	O.position += float64((bufLen))
 	return len(buf), nil
+}
+
+func triangleWave(t, skew float64) float64 {
+	if skew <= 0 {
+		return 1 - 2*t
+	}
+	if skew >= 1 {
+		return 2*t - 1
+	}
+	if t <= skew {
+		return 2 / skew * (t - skew/2)
+	}
+	return 2 / (1 - skew) * ((skew+1)/2 - t)
 }

@@ -96,7 +96,7 @@ func oscillatorUI(osc *oscillator.Oscillator) *widgets.Stack {
 	phaseGroup := container.New(layout.NewVBoxLayout(), phaseContainer, phaseSlider)
 
 	duty := binding.NewFloat()
-	duty.Set(osc.Duty())
+	duty.Set(osc.Duty() * 100)
 	dutyLbl := widget.NewLabel("DUTY")
 	dutyValue := widget.NewLabelWithData(binding.FloatToStringWithFormat(duty, "%0.0f%%"))
 	dutyContainer := container.New(layout.NewHBoxLayout(), dutyLbl, layout.NewSpacer(), dutyValue)
@@ -109,6 +109,7 @@ func oscillatorUI(osc *oscillator.Oscillator) *widgets.Stack {
 	dutyGroup.Hide()
 
 	skew := binding.NewFloat()
+	skew.Set(osc.Skew() * 100)
 	skew.AddListener(binding.NewDataListener(func() {
 		v, _ := skew.Get()
 		osc.SetSkew(v / 100)
