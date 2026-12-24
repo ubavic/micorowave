@@ -18,7 +18,7 @@ import (
 var oscs []fyne.CanvasObject
 var columns *fyne.Container
 
-func StartGui(mixer *oscillator.Mixer) {
+func StartGui(mixer *oscillator.Mixer, version string) {
 	app := app.New()
 	win := app.NewWindow("Microwave")
 	app.Settings().SetTheme(MyTheme{})
@@ -41,7 +41,7 @@ func StartGui(mixer *oscillator.Mixer) {
 	toolbar := widget.NewToolbar(
 		widget.NewToolbarAction(theme.ContentAddIcon(), insertNewOscillator),
 		widget.NewToolbarSpacer(),
-		widget.NewToolbarAction(theme.InfoIcon(), ShowAboutBox(win, "0.1.0")),
+		widget.NewToolbarAction(theme.InfoIcon(), ShowAboutBox(win, version)),
 	)
 
 	rows := container.New(layout.NewVBoxLayout(), toolbar, columns)

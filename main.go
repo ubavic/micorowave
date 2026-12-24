@@ -10,6 +10,8 @@ import (
 //go:embed resources/*
 var resourcesFS embed.FS
 
+var Version = "dev"
+
 func main() {
 	sampleRate := int(48000)
 
@@ -18,5 +20,5 @@ func main() {
 	mixer.NewOscillator()
 
 	gui.SetResources(resourcesFS)
-	gui.StartGui(mixer)
+	gui.StartGui(mixer, Version)
 }

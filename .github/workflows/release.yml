@@ -1,0 +1,53 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            artifact: microwave-linux-amd64
+          - os: windows-latest
+            artifact: microwave-windows-amd64.exe
+          - os: macos-latest
+            artifact: microwave-darwin-arm64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          go-version: "stable"
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc pkg-config libgl1-mesa-dev xorg-dev libxkbcommon-dev
+
+      - name: Install Fyne
+        run: go install fyne.io/tools/cmd/fyne@latest
+
+      - name: Test
+        run: go test ./...
+
+      - name: Build
+        run: go build -ldflags="-X main.Version=${{ github.ref_name }}" -o "${{ matrix.artifact }}"
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: ${{ matrix.artifact }}
